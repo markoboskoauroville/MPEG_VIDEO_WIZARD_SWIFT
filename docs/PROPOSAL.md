@@ -1,6 +1,6 @@
 # Proposal for the Mac app
 
-29.12.2026. Nothing is built yet. This is the plan, for Marko to change.
+29.12.2026. This was the plan before building. **Marko answered the same day** (second message in `momentaryupdates.md`): no DVD menus, no burning; open MPEG, VOB, TS, MP4 and DVDs on a timeline, play (also full screen on a second screen), edit, export as one file. Version 1 was built to that; the current state is in `TAKEOVER.md`. One thing below turned out differently: the app uses the GPL builds of mpv and FFmpeg (see `THIRD_PARTY.md`), not LGPL ones.
 
 ## What the old program is
 
