@@ -165,7 +165,10 @@ namespace FrameCut
             Controls.Add(monitor); Controls.Add(bar); Controls.Add(info); Controls.Add(timeline); Controls.Add(menu);
             MainMenuStrip = menu;
             monitor.Resize += (s, e) => UpdateRenderSize();
-            Shown += (s, e) => { UpdateRenderSize(); RefreshTime(); if (!Player.Ok) Status("The player could not start: " + Player.Error); };
+            // mpv only signals when its message queue goes from empty to filled, so a signal lost before the window
+            // exists would never come again: read the queue on a timer as well.
+            var pump = new Timer { Interval = 30 }; pump.Tick += (s, e) => Player.Drain(); pump.Start();
+            Shown += (s, e) => { Player.Drain(); UpdateRenderSize(); RefreshTime(); if (!Player.Ok) Status("The player could not start: " + Player.Error); };
             FormClosed += (s, e) => { CloseFullScreen(); Player.Dispose(); try { File.Delete(edl); } catch { } };
         }
 
