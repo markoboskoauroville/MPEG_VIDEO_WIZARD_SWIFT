@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths: ["app/**", "build.sh", ".github/workflows/build.yml"]
+    paths: ["app/**", "windows/**", "tests/**", "build.sh", ".github/workflows/build.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,7 +13,7 @@ env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_CLEANUP: "1"
 jobs:
-  build:
+  mac:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -42,20 +42,7 @@ jobs:
           for i in $(seq 1 180); do [ -f result.json ] && break; sleep 1; done
           sleep 3; screencapture -x screen.png || true
           cat result.json || { echo "NO RESULT"; cat app.log; exit 1; }
-          python3 - <<'PY'
-          import json,sys
-          r=json.load(open('result.json')); bad=[]
-          for k in ['player_ok','first_frame','seek_ok','step_ok','fullscreen_open','play_ok','cross_file_seek_ok','copy_problem_mixed']:
-              if r.get(k) is not True: bad.append(k)
-          if r.get('cut_pieces')!=2: bad.append('cut_pieces')
-          if r.get('copy_error') or r.get('exact_error'): bad.append('export error')
-          if abs(r.get('exact_duration',0)-r.get('expected_exact_duration',-9))>0.3: bad.append('exact_duration')
-          d=r.get('copy_duration',0)-r.get('expected_copy_duration',-9)
-          if not (-0.3<=d<=1.5): bad.append('copy_duration')
-          if not (0.02<=r.get('step_delta',0)<=0.06): bad.append('step_delta')
-          print('FAILED:',bad) if bad else print('SELF-TEST PASSED')
-          sys.exit(1 if bad else 0)
-          PY
+          python3 ../tests/check_smoke.py result.json
       - name: Keep the self-test files
         if: always()
         uses: actions/upload-artifact@v4
@@ -74,5 +61,62 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(sed -n 's/^let VERSION = \([0-9]*\)/\1/p' "$VERSION_FILE")
-          if gh release view "v$V" >/dev/null 2>&1; then gh release upload "v$V" build/app.zip --clobber
-          else gh release create "v$V" build/app.zip --target "$GITHUB_SHA" --latest --title "$APP v$V" --notes "$(git log -1 --format=%s)"; fi
+          gh release create "v$V" --target "$GITHUB_SHA" --latest --title "$APP v$V" --notes "$(git log -1 --format=%s)" 2>/dev/null || true
+          gh release upload "v$V" build/app.zip --clobber
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          V=$(sed -n 's/^let VERSION = \([0-9]*\)/\1/p' "$VERSION_FILE")
+          dotnet publish windows/FrameCut.csproj -c Release -p:Version=$V.0.0 -o out/FrameCut
+      - name: Libraries (FFmpeg and mpv for Windows)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dl && cd dl
+          FF=$(gh api repos/BtbN/FFmpeg-Builds/releases/latest --jq '[.assets[] | select(.name | test("^ffmpeg-n[0-9.]+-latest-win64-gpl-shared-[0-9.]+\\.zip$"))] | sort_by(.name) | last | .browser_download_url')
+          MPV=$(gh api repos/shinchiro/mpv-winbuild-cmake/releases/latest --jq '[.assets[] | select(.name | test("^mpv-dev-x86_64-[0-9]"))][0].browser_download_url')
+          echo "$FF"; echo "$MPV"
+          curl -sSL -o ffmpeg.zip "$FF" && 7z x -y -offmpeg ffmpeg.zip > /dev/null
+          curl -sSL -o mpv.7z "$MPV" && 7z x -y -ompv mpv.7z > /dev/null
+          cp ffmpeg/*/bin/*.exe ffmpeg/*/bin/*.dll ../out/FrameCut/
+          rm -f ../out/FrameCut/ffplay.exe
+          cp mpv/libmpv-2.dll ../out/FrameCut/
+          mkdir -p ../out/FrameCut/licenses
+          cp ffmpeg/*/LICENSE.txt ../out/FrameCut/licenses/FFmpeg-LICENSE.txt 2>/dev/null || true
+          cp ../THIRD_PARTY.md ../out/FrameCut/licenses/
+          echo "$FF" > ../out/FrameCut/licenses/versions.txt; echo "$MPV" >> ../out/FrameCut/licenses/versions.txt
+          du -sh ../out/FrameCut
+      - name: Self-test (play, cut, step, export)
+        run: |
+          mkdir smoke && cd smoke
+          F=../out/FrameCut/ffmpeg.exe
+          "$F" -v error -f lavfi -i "testsrc2=size=720x576:rate=25,setsar=16/15" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 8 -c:v mpeg2video -b:v 4M -g 12 -bf 2 -c:a ac3 -b:a 192k -f vob a.mpg
+          "$F" -v error -f lavfi -i "smptebars=size=1280x720:rate=30" -f lavfi -i "sine=frequency=880:sample_rate=44100" -t 4 -c:v libx264 -b:v 3M -c:a aac -b:a 128k b.mp4
+          ../out/FrameCut/FrameCut.exe --smoke "$(cygpath -w "$PWD")" --hold 3 &
+          for i in $(seq 1 180); do [ -f result.json ] && break; sleep 1; done
+          cat result.json || { echo "NO RESULT"; exit 1; }
+          python ../tests/check_smoke.py result.json
+      - name: Keep the self-test files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-test-windows
+          path: |
+            smoke/result.json
+            smoke/ffmpeg.log
+      - name: Pack
+        run: cd out && 7z a -tzip -mx=7 FrameCut-Windows-portable.zip FrameCut > /dev/null && ls -lh FrameCut-Windows-portable.zip
+      - name: Release (Latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^let VERSION = \([0-9]*\)/\1/p' "$VERSION_FILE")
+          gh release create "v$V" --target "$GITHUB_SHA" --latest --title "$APP v$V" --notes "$(git log -1 --format=%s)" 2>/dev/null || true
+          gh release upload "v$V" out/FrameCut-Windows-portable.zip --clobber
