@@ -11,3 +11,7 @@ Agreed with him in the session that started this project (29.12.2026): discontin
 ## 29.12.2026 (second message, answer to the proposal)
 
 "DVD menus burning and, uh, creating out. Basically all I want is to edit all this file type— MPEG, VOB, TS, MP4— and export them as one file or play them through this application in a full screen. Also, application need to support second monitor. So if I'm, for example, in laptop, I open the DVD as VOB files in the timeline of this MPEG Video Wizard. I can also click a button, second screen full screen, and then on projector, for example, I having the full screen playback and I see timeline and small video window on the laptop. So skip the creation of menus. Burning idea is just to take old media from DVDs, put them on timeline, play them, edit them, export them. That's all."
+
+## 29.12.2026 (third message, while version 1 was being built)
+
+"After you build Swift version, please convert it also to portable app for Windows. Store builds inside GitHub and please build everything here in this cloud of Claude. And you need to ask local worker, I mean strategy worker in my MacBook Pro, to save this app in my memory stick.I mean both versions, the Swift installation for Mac and Windows.and also ask it to put MatCAD portable version to the same stickOur version of MatCAD we built. So this is like, um, for Raiko, you remember we were cloning MatCAD."
