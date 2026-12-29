@@ -25,7 +25,7 @@ final class Player {
         guard mpv != nil else { NSLog("mpv_create failed"); return }
         let opts: [(String, String)] = [
             ("vo", "libmpv"), ("hwdec", "no"), ("keep-open", "always"), ("idle", "yes"), ("pause", "yes"),
-            ("hr-seek", "yes"), ("deinterlace", "auto"), ("video-timing-offset", "0"), ("osc", "no"),
+            ("hr-seek", "yes"), ("hr-seek-demuxer-offset", "1.5"), ("deinterlace", "auto"), ("video-timing-offset", "0"), ("osc", "no"),
             ("input-default-bindings", "no"), ("terminal", "no"), ("audio-display", "no"), ("ytdl", "no"),
             ("ao", silent ? "null" : "coreaudio"), ("demuxer-lavf-analyzeduration", "10"),
         ]

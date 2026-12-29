@@ -65,7 +65,7 @@ namespace FrameCut
                 if (mpv == IntPtr.Zero) { Error = "mpv_create failed"; return; }
                 var opts = new[] {
                     ("vo", "libmpv"), ("hwdec", "no"), ("keep-open", "always"), ("idle", "yes"), ("pause", "yes"),
-                    ("hr-seek", "yes"), ("deinterlace", "auto"), ("video-timing-offset", "0"), ("osc", "no"),
+                    ("hr-seek", "yes"), ("hr-seek-demuxer-offset", "1.5"), ("deinterlace", "auto"), ("video-timing-offset", "0"), ("osc", "no"),
                     ("input-default-bindings", "no"), ("terminal", "no"), ("audio-display", "no"), ("ytdl", "no"),
                     ("ao", silent ? "null" : "wasapi"), ("demuxer-lavf-analyzeduration", "10") };
                 foreach (var (k, v) in opts) mpv_set_option_string(mpv, Z(k), Z(v));
