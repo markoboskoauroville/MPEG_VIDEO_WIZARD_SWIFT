@@ -27,6 +27,7 @@ jobs:
         run: |
           cd "build/$APP.app/Contents"
           for f in MacOS/* Frameworks/*; do otool -L "$f" | grep -E "/opt/homebrew|/usr/local" && { echo "STILL POINTS OUTSIDE: $f"; exit 1; } || true; done
+          for f in MacOS/* Frameworks/*; do d=$(otool -l "$f" | awk '/LC_RPATH/{getline;getline;print $2}' | sort | uniq -d); [ -z "$d" ] || { echo "DUPLICATE SEARCH PATH: $f $d"; exit 1; }; done
           codesign --verify --deep "../../$APP.app" && echo signature ok
       - name: Self-test (play, cut, step, export)
         run: |

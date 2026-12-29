@@ -38,6 +38,14 @@ PLIST
 dylibbundler -of -b -x "$B/MacOS/$EXE" -x "$B/MacOS/ffmpeg" -x "$B/MacOS/ffprobe" \
   -d "$B/Frameworks/" -p @executable_path/../Frameworks/ > build/dylibbundler.log 2>&1 || { tail -40 build/dylibbundler.log; exit 1; }
 
+# dylibbundler can write the same search path twice into a file; macOS then refuses to load it. Keep one.
+for f in "$B/MacOS/"* "$B/Frameworks/"*; do
+  otool -l "$f" | awk '/LC_RPATH/{getline;getline;print $2}' | sort | uniq -d | while read -r r; do
+    n=$(otool -l "$f" | awk '/LC_RPATH/{getline;getline;print $2}' | grep -cxF "$r")
+    while [ "$n" -gt 1 ]; do install_name_tool -delete_rpath "$r" "$f" 2>/dev/null || break; n=$((n-1)); done
+  done
+done
+
 for f in "$(brew --prefix mpv)"/{LICENSE.GPL,LICENSE.LGPL,Copyright} "$(brew --prefix ffmpeg)"/{COPYING.GPLv3,COPYING.GPLv2,COPYING.LGPLv2.1,LICENSE.md}; do
   [ -f "$f" ] && cp "$f" "$B/Resources/licenses/$(basename "$(dirname "$f")")-$(basename "$f")" || true
 done
