@@ -69,7 +69,8 @@ namespace FrameCut
             var mixed = cut.Concat(new[] { sb }).ToList();
             c.SetSegmentsForTest(mixed);
             r["timeline_total"] = c.Total;
-            r["first_frame"] = await Wait(20, () => c.Player.FramesRendered > 0);
+            r["first_frame"] = await Wait(20, () => c.Player.FramesRendered > 0 && c.Player.VideoW > 0);
+            r["time_at_start"] = c.Player.Time; r["start_a"] = ia.Start;
             r["video_size"] = $"{c.Player.VideoW}x{c.Player.VideoH}";
             int n0 = c.Player.FramesRendered;
             c.Scrub(3.0, true);

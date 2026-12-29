@@ -178,7 +178,7 @@ final class Controller: NSObject, NSWindowDelegate {
         var edl = "# mpv EDL v0\n"
         for s in segments {
             let bytes = s.path.utf8.count
-            edl += "%\(bytes)%\(s.path),\(String(format: "%.6f", s.inT)),\(String(format: "%.6f", s.duration))\n"
+            edl += "%\(bytes)%\(s.path),\(String(format: "%.6f", s.inT + s.info.start)),\(String(format: "%.6f", s.duration))\n"
         }
         try? edl.write(to: edlURL, atomically: true, encoding: .utf8)
         player.pause()

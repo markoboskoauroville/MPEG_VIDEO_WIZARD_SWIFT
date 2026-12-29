@@ -13,6 +13,8 @@ namespace FrameCut
     public class MediaInfo
     {
         public double Duration { get; set; }
+        /// The time stamp of the file's first frame. DVD and TV files rarely start at zero.
+        public double Start { get; set; }
         public string VCodec { get; set; } = "";
         public string ACodec { get; set; } = "";
         public int Width { get; set; }
@@ -78,13 +80,14 @@ namespace FrameCut
         public static MediaInfo Probe(string path)
         {
             var (code, o, _) = Run("ffprobe", new[] { "-v", "error", "-analyzeduration", "20M", "-probesize", "50M", "-show_entries",
-                "format=duration:stream=codec_type,codec_name,width,height,sample_aspect_ratio,r_frame_rate,avg_frame_rate,duration", "-of", "json", path });
+                "format=duration,start_time:stream=codec_type,codec_name,width,height,sample_aspect_ratio,r_frame_rate,avg_frame_rate,duration", "-of", "json", path });
             if (code != 0) return null;
             try
             {
                 using var doc = JsonDocument.Parse(o);
                 var info = new MediaInfo();
                 if (doc.RootElement.TryGetProperty("format", out var f) && double.TryParse(Str(f, "duration"), NumberStyles.Float, CultureInfo.InvariantCulture, out var d)) info.Duration = d;
+                if (doc.RootElement.TryGetProperty("format", out var f2) && double.TryParse(Str(f2, "start_time"), NumberStyles.Float, CultureInfo.InvariantCulture, out var st)) info.Start = st;
                 if (doc.RootElement.TryGetProperty("streams", out var streams))
                     foreach (var s in streams.EnumerateArray())
                     {

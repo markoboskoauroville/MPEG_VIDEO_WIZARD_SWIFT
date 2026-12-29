@@ -10,5 +10,6 @@ if abs(r.get('exact_duration', 0) - r.get('expected_exact_duration', -9)) > 0.3:
 d = r.get('copy_duration', 0) - r.get('expected_copy_duration', -9)
 if not (-0.3 <= d <= 1.5): bad.append('copy_duration')
 if not (0.02 <= r.get('step_delta', 0) <= 0.06): bad.append('step_delta')
+if not (0 <= r.get('time_at_start', 9) <= 0.1): bad.append('time_at_start')
 print('FAILED:', bad) if bad else print('SELF-TEST PASSED')
 sys.exit(1 if bad else 0)

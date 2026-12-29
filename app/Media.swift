@@ -2,6 +2,8 @@ import Foundation
 
 struct MediaInfo: Codable {
     var duration: Double = 0
+    /// The time stamp of the file's first frame. DVD and TV files rarely start at zero.
+    var start: Double = 0
     var vcodec: String = ""
     var acodec: String = ""
     var width: Int = 0
@@ -49,11 +51,12 @@ func ratio(_ s: String?, sep: Character) -> (Double, Double)? {
 
 func probe(_ url: URL) -> MediaInfo? {
     let (code, data, _) = runTool("ffprobe", ["-v", "error", "-analyzeduration", "20M", "-probesize", "50M",
-        "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,sample_aspect_ratio,r_frame_rate,avg_frame_rate,duration",
+        "-show_entries", "format=duration,start_time:stream=codec_type,codec_name,width,height,sample_aspect_ratio,r_frame_rate,avg_frame_rate,duration",
         "-of", "json", url.path])
     guard code == 0, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
     var info = MediaInfo()
     if let f = j["format"] as? [String: Any], let d = f["duration"] as? String { info.duration = Double(d) ?? 0 }
+    if let f = j["format"] as? [String: Any], let st = f["start_time"] as? String { info.start = Double(st) ?? 0 }
     for s in (j["streams"] as? [[String: Any]]) ?? [] {
         let type = s["codec_type"] as? String ?? ""
         let codec = s["codec_name"] as? String ?? ""

@@ -23,6 +23,7 @@ final class Smoke {
     func run() {
         let a = dir.appendingPathComponent("a.mpg"), b = dir.appendingPathComponent("b.mp4")
         guard let ia = probe(a), let ib = probe(b) else { result["error"] = "probe failed"; finish(); return }
+        result["start_a"] = ia.start
         result["probe_a"] = "\(ia.vcodec) \(ia.width)x\(ia.height) sar \(ia.sarNum):\(ia.sarDen) \(ia.acodec) \(ia.duration)"
         result["probe_b"] = "\(ib.vcodec) \(ib.width)x\(ib.height) \(ib.acodec) \(ib.duration)"
         result["player_ok"] = c.player.ok
@@ -33,14 +34,16 @@ final class Smoke {
         result["cut_pieces"] = cut.count
         c.setSegmentsForTest(cut + [sb])
         result["timeline_total"] = c.total
-        wait(20, until: { self.c.player.framesRendered > 0 }) { ok in
+        wait(20, until: { self.c.player.framesRendered > 0 && self.c.player.videoW > 0 }) { ok in
             self.result["first_frame"] = ok
             self.result["video_size"] = "\(self.c.player.videoW)x\(self.c.player.videoH)"
+            let tStart = self.c.player.time
             let n0 = self.c.player.framesRendered
             self.c.scrub(to: 3.0, final: true)      // inside the second piece of a
             self.wait(10, until: { self.c.player.framesRendered > n0 && abs(self.c.player.time - 3.0) < 0.2 }) { ok in
                 self.result["seek_ok"] = ok
                 self.result["seek_time"] = self.c.player.time
+                self.result["time_at_start"] = tStart
                 let n1 = self.c.player.framesRendered, t1 = self.c.player.time
                 self.c.frameForward()
                 self.wait(10, until: { self.c.player.framesRendered > n1 && self.c.player.time > t1 }) { ok in

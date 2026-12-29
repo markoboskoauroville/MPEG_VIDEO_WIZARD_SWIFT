@@ -231,7 +231,7 @@ namespace FrameCut
             var sb = new StringBuilder("# mpv EDL v0\n");
             foreach (var s in Segments)
                 sb.Append('%').Append(Encoding.UTF8.GetByteCount(s.Path)).Append('%').Append(s.Path).Append(',')
-                  .Append(s.In.ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                  .Append((s.In + s.Info.Start).ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
                   .Append(s.Duration().ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
             File.WriteAllText(edl, sb.ToString(), new UTF8Encoding(false));
             Player.Pause(); Player.Load(edl, Position);
