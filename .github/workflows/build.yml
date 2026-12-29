@@ -1,0 +1,78 @@
+# From MANTRA_MANIFEST/workflows/mac-swift.yml, with the libraries installed first and a self-test before the release.
+name: build
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "build.sh", ".github/workflows/build.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  APP: "Frame Cut (Mantra)"
+  VERSION_FILE: app/App.swift
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Machine
+        run: uname -m; sw_vers; swiftc --version
+      - name: Libraries
+        run: brew install mpv ffmpeg dylibbundler
+      - name: Build
+        run: SIGN=- NO_INSTALL=1 ./build.sh
+      - name: The app does not need Homebrew
+        run: |
+          cd "build/$APP.app/Contents"
+          for f in MacOS/* Frameworks/*; do otool -L "$f" | grep -E "/opt/homebrew|/usr/local" && { echo "STILL POINTS OUTSIDE: $f"; exit 1; } || true; done
+          codesign --verify --deep "../../$APP.app" && echo signature ok
+      - name: Self-test (play, cut, step, export)
+        run: |
+          mkdir -p smoke && cd smoke
+          F="../build/$APP.app/Contents/MacOS/ffmpeg"
+          "$F" -v error -f lavfi -i "testsrc2=size=720x576:rate=25,setsar=16/15" -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 8 \
+            -c:v mpeg2video -b:v 4M -g 12 -bf 2 -c:a ac3 -b:a 192k -f vob a.mpg
+          "$F" -v error -f lavfi -i "smptebars=size=1280x720:rate=30" -f lavfi -i "sine=frequency=880:sample_rate=44100" -t 4 \
+            -c:v h264_videotoolbox -allow_sw 1 -b:v 3M -c:a aac -b:a 128k b.mp4 || \
+          "$F" -v error -f lavfi -i "smptebars=size=1280x720:rate=30" -f lavfi -i "sine=frequency=880:sample_rate=44100" -t 4 \
+            -c:v mpeg4 -b:v 3M -c:a aac -b:a 128k b.mp4
+          ("../build/$APP.app/Contents/MacOS/FrameCut" --smoke "$PWD" --hold 12 > app.log 2>&1 &)
+          for i in $(seq 1 180); do [ -f result.json ] && break; sleep 1; done
+          sleep 3; screencapture -x screen.png || true
+          cat result.json || { echo "NO RESULT"; cat app.log; exit 1; }
+          python3 - <<'PY'
+          import json,sys
+          r=json.load(open('result.json')); bad=[]
+          for k in ['player_ok','first_frame','seek_ok','step_ok','fullscreen_open','play_ok','cross_file_seek_ok','copy_problem_mixed']:
+              if r.get(k) is not True: bad.append(k)
+          if r.get('cut_pieces')!=2: bad.append('cut_pieces')
+          if r.get('copy_error') or r.get('exact_error'): bad.append('export error')
+          if abs(r.get('exact_duration',0)-r.get('expected_exact_duration',-9))>0.3: bad.append('exact_duration')
+          d=r.get('copy_duration',0)-r.get('expected_copy_duration',-9)
+          if not (-0.3<=d<=1.5): bad.append('copy_duration')
+          if not (0.02<=r.get('step_delta',0)<=0.06): bad.append('step_delta')
+          print('FAILED:',bad) if bad else print('SELF-TEST PASSED')
+          sys.exit(1 if bad else 0)
+          PY
+      - name: Keep the self-test files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: self-test
+          path: |
+            smoke/result.json
+            smoke/app.log
+            smoke/ffmpeg.log
+            smoke/screen.png
+            build/dylibbundler.log
+      - name: Pack
+        run: cd build && ditto -c -k --keepParent "$APP.app" app.zip && ls -lh app.zip
+      - name: Release (Latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(sed -n 's/^let VERSION = \([0-9]*\)/\1/p' "$VERSION_FILE")
+          if gh release view "v$V" >/dev/null 2>&1; then gh release upload "v$V" build/app.zip --clobber
+          else gh release create "v$V" build/app.zip --target "$GITHUB_SHA" --latest --title "$APP v$V" --notes "$(git log -1 --format=%s)"; fi
